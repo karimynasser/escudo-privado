@@ -1,4 +1,4 @@
-# Escudo Privado 3.0: segurança e privacidade para o Galaxy A56
+# Escudo Privado 3.1: segurança e privacidade para o Galaxy A56
 
 App Android nativo (Kotlin + Jetpack Compose). Não precisa de root e não tem anúncios. Tudo é
 analisado no aparelho. Configurações e registro de eventos ficam **criptografados** (AES-256, chave
@@ -6,7 +6,8 @@ no Android Keystore).
 
 ## Instalar
 
-1. Copie `APK/EscudoPrivado-3.0.apk` para o celular e toque nele. Permita "instalar desta fonte".
+1. Copie `APK/EscudoPrivado-3.1.apk` para o celular (ou baixe da página de Releases) e toque nele.
+   Permita "instalar desta fonte".
 2. **Se você tem a versão 2.0 instalada, desinstale-a antes.** A 3.0 é assinada com a sua chave
    própria, e o Android não aceita trocar a chave por cima.
 3. Se o Auto Blocker da Samsung bloquear, desligue-o, instale e religue logo em seguida.
@@ -47,15 +48,16 @@ no Android Keystore).
 
 ## Atualização automática pelo GitHub
 
-1. Crie um repositório no GitHub (ex.: `seu-usuario/escudo-privado`).
-2. Para cada nova versão, aumente `versionCode` e `versionName` em `app/build.gradle.kts`, rode
-   `gradlew assembleRelease` e crie uma **Release** com a tag `v3.1` anexando o APK de
-   `app/build/outputs/apk/release/`.
-3. No app: Início > Atualizações > digite `seu-usuario/escudo-privado`. O app verifica uma vez
-   por dia e avisa quando houver versão nova.
+Repositório: https://github.com/karimynasser/escudo-privado (já vem configurado no app).
 
-O Android só instala a atualização se ela tiver a mesma assinatura (a sua chave). Um APK
-falsificado no lugar do seu é recusado.
+1. Para cada nova versão, aumente `versionCode` e `versionName` em `app/build.gradle.kts`, rode
+   `gradlew assembleRelease` e crie uma **Release** com a tag `vX.Y` anexando o APK de
+   `app/build/outputs/apk/release/`.
+2. O app verifica uma vez por dia. Em Início > Atualizações, "Baixar e instalar" baixa o APK e,
+   **antes de instalar**, confere o hash publicado pelo GitHub, se a assinatura é a sua chave e se a
+   versão é mais nova. Se algo não bater, o arquivo é apagado.
+3. A cada push, o GitHub Actions compila e roda os testes (sem a chave). O Dependabot avisa sobre
+   bibliotecas com correções de segurança.
 
 ## Recompilar
 

@@ -63,6 +63,18 @@ object SecureStore {
         return (0 until a.length()).map { a.getString(it) }.toSet()
     }
 
+    /** Cópia das configurações (para backup). */
+    @Synchronized
+    fun snapshot(ctx: Context): JSONObject = JSONObject(load(ctx).toString())
+
+    /** Mescla as chaves de [j] nas configurações atuais (restauração de backup). */
+    @Synchronized
+    fun merge(ctx: Context, j: JSONObject) {
+        val d = load(ctx)
+        j.keys().forEach { k -> d.put(k, j.get(k)) }
+        persist(ctx)
+    }
+
     @Synchronized
     fun put(ctx: Context, k: String, v: Any?) {
         val j = load(ctx)

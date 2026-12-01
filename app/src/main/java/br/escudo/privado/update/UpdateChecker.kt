@@ -23,7 +23,12 @@ import java.util.concurrent.TimeUnit
  */
 object UpdateChecker {
 
-    data class Release(val version: String, val notes: String, val apkUrl: String?, val pageUrl: String)
+    /** [apkSha256]: hash publicado pelo GitHub para o arquivo (campo "digest"), quando existir. */
+    data class Release(val version: String, val notes: String, val apkUrl: String?, val pageUrl: String, val apkSha256: String? = null)
+
+    /** "sha256:abc..." -> "abc..."; outros formatos -> null. */
+    fun parseDigest(d: String?): String? =
+        d?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
 
     fun isValidRepo(r: String) = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(r.trim())
 
@@ -44,12 +49,17 @@ object UpdateChecker {
         val j = JSONObject(Net.get("https://api.github.com/repos/${repo.trim()}/releases/latest", 15_000))
         val assets = j.optJSONArray("assets")
         var apk: String? = null
+        var sha: String? = null
         if (assets != null) for (i in 0 until assets.length()) {
             val a = assets.getJSONObject(i)
             val url = a.optString("browser_download_url")
-            if (url.endsWith(".apk", ignoreCase = true)) { apk = url; break }
+            if (url.endsWith(".apk", ignoreCase = true)) {
+                apk = url
+                sha = parseDigest(if (a.isNull("digest")) null else a.optString("digest"))
+                break
+            }
         }
-        return Release(j.optString("tag_name"), j.optString("body").take(500), apk, j.optString("html_url"))
+        return Release(j.optString("tag_name"), j.optString("body").take(500), apk, j.optString("html_url"), sha)
     }
 
     /** Retorna a release se houver versão mais nova; notifica quando [notify]. */

@@ -24,7 +24,12 @@ import androidx.core.content.ContextCompat
 import br.escudo.privado.data.Intents
 import br.escudo.privado.data.Notifs
 import br.escudo.privado.data.Prefs
+import android.content.Intent
+import androidx.core.app.NotificationManagerCompat
+import br.escudo.privado.security.AdminReceiver
+import br.escudo.privado.security.AdminShell
 import br.escudo.privado.service.GuardService
+import br.escudo.privado.update.Updater
 import br.escudo.privado.wellbeing.UsageHelper
 
 /** Assistente de primeiro uso: configura tudo em ~2 minutos. */
@@ -78,6 +83,29 @@ fun Onboarding(onFinish: () -> Unit) {
             Step("Ligar a proteção contínua",
                 "Antivírus em tempo real, kill switch, registro de câmera/microfone/GPS, alertas de Wi-Fi, limites e relatórios.",
                 { GuardService.running }, "Ligar agora", { GuardService.start(ctx) }),
+            Step("Antigolpe em mensagens (recomendado)",
+                "Analisa os links que chegam por SMS, WhatsApp, Telegram e e-mail e avisa na hora se forem golpe. Na tela que abrir, ative \"Escudo Antigolpe\". O texto das mensagens não é guardado.",
+                { NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName) },
+                "Ativar", { Intents.open(ctx, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, optional = true),
+            Step("Administrador do dispositivo (recomendado)",
+                "Registra tentativas erradas de desbloqueio (alerta de intruso) e permite que o botão de pânico trave a tela. Não dá acesso aos seus dados.",
+                { AdminReceiver.isActive(ctx) }, "Ativar", { Intents.open(ctx, AdminReceiver.activationIntent(ctx)) }, optional = true),
+            Step("Modo administrador avançado (opcional)",
+                "Com o app gratuito Shizuku, o Escudo remove permissões de apps, desativa apps suspeitos e configura o DNS privado sem você sair do app (sem root). " +
+                    "Para iniciar: Opções do desenvolvedor > Depuração por Wi-Fi > no Shizuku, \"Parear\" e \"Iniciar\". Pode deixar para depois na aba Segurança > Admin.",
+                { AdminShell.ready(ctx) }, "Configurar", {
+                    when (AdminShell.state(ctx)) {
+                        AdminShell.State.NOT_INSTALLED -> Intents.open(ctx,
+                            Intents.url("market://details?id=${AdminShell.SHIZUKU_PKG}"),
+                            Intents.url("https://play.google.com/store/apps/details?id=${AdminShell.SHIZUKU_PKG}"))
+                        AdminShell.State.NOT_RUNNING -> Intents.open(ctx, ctx.packageManager.getLaunchIntentForPackage(AdminShell.SHIZUKU_PKG))
+                        AdminShell.State.NO_PERMISSION -> AdminShell.requestPermission()
+                        AdminShell.State.READY -> {}
+                    }
+                }, optional = true),
+            Step("Atualizações automáticas",
+                "O Escudo verifica 1x por dia se há versão nova no GitHub. Permita que ele instale as próprias atualizações: antes de instalar, ele confere se o arquivo foi assinado com a mesma chave.",
+                { Updater.canInstall(ctx) }, "Permitir", { Intents.open(ctx, Updater.installPermissionIntent(ctx)) }, optional = true),
             Step("DNS privado (recomendado)",
                 "Funciona junto com qualquer VPN e bloqueia rastreadores. Em Configurações > Conexões > Mais configurações de conexão > DNS privado, cole: dns.adguard-dns.com",
                 { false }, "Copiar e abrir", {
@@ -102,7 +130,7 @@ fun Onboarding(onFinish: () -> Unit) {
                 Text(s.text, style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.height(20.dp))
                 if (s.action != null) {
-                    if (done && step != 8) Text("✓ Concluído", color = Green, fontWeight = FontWeight.Bold)
+                    if (done) Text("✓ Concluído", color = Green, fontWeight = FontWeight.Bold)
                     else Button(onClick = { s.run(); tick++ }) { Text(s.action) }
                 }
             }

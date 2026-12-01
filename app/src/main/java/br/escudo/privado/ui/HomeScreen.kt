@@ -28,6 +28,9 @@ import br.escudo.privado.security.PrivacyChecks
 import br.escudo.privado.security.Scanner
 import br.escudo.privado.service.GuardService
 import br.escudo.privado.update.UpdateChecker
+import br.escudo.privado.update.Updater
+import br.escudo.privado.data.EventLog
+import br.escudo.privado.data.Backup
 import br.escudo.privado.vpn.ShieldVpnService
 import br.escudo.privado.vpn.VpnChecker
 import br.escudo.privado.wellbeing.UsageHelper
@@ -61,6 +64,8 @@ fun HomeScreen(onGo: (Tab) -> Unit, onRedoOnboarding: () -> Unit) {
     var autoUpdate by remember { mutableStateOf(prefs.autoUpdateCheck) }
     var checkingUpdate by remember { mutableStateOf(false) }
     var release by remember { mutableStateOf<UpdateChecker.Release?>(null) }
+    var installProgress by remember { mutableStateOf<Float?>(null) }
+    var installError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(resume) {
         canNotify = Notifs.canNotify(ctx)
@@ -202,6 +207,8 @@ fun HomeScreen(onGo: (Tab) -> Unit, onRedoOnboarding: () -> Unit) {
                 TextButton(onClick = onRedoOnboarding) { Text("Refazer o assistente de configuração") }
             }
         }
+        // ---------- Backup ----------
+        item { BackupSection() }
         // ---------- Atualizações ----------
         item {
             Section("Atualizações", icon = Icons.Filled.SystemUpdate) {
@@ -221,18 +228,124 @@ fun HomeScreen(onGo: (Tab) -> Unit, onRedoOnboarding: () -> Unit) {
                                 .onFailure { Toast.makeText(ctx, "Não foi possível verificar: ${it.message}", Toast.LENGTH_LONG).show() }
                         }
                     }) { Text(if (checkingUpdate) "Verificando..." else "Verificar agora") }
+                    if (UpdateChecker.isValidRepo(repo)) TextButton(onClick = {
+                        Intents.open(ctx, Intents.url("obtainium://add/https://github.com/$repo"), Intents.url("https://github.com/$repo/releases"))
+                    }) { Text("Usar Obtainium") }
                 }
                 release?.let { r ->
                     Spacer(Modifier.height(8.dp))
                     Text("Nova versão: ${r.version}", fontWeight = FontWeight.Bold, color = Green)
                     if (r.notes.isNotBlank()) Text(r.notes, style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = { Intents.open(ctx, Intents.url(r.apkUrl ?: r.pageUrl)) }) { Text("Baixar atualização") }
-                    Text("O Android só aceita a atualização se ela tiver a mesma assinatura (sua chave) — APKs falsificados são recusados.",
+                    val apk = r.apkUrl
+                    when {
+                        apk == null || !Updater.isAllowedUrl(apk) ->
+                            Button(onClick = { Intents.open(ctx, Intents.url(r.pageUrl)) }) { Text("Abrir página da versão") }
+                        !Updater.canInstall(ctx).also { resume } -> {
+                            Text("Para instalar sem sair do app, permita que o Escudo instale atualizações dele mesmo.",
+                                style = MaterialTheme.typography.bodySmall)
+                            Button(onClick = { Intents.open(ctx, Updater.installPermissionIntent(ctx)) }) { Text("Permitir") }
+                        }
+                        installProgress != null -> {
+                            LinearProgressIndicator(progress = { installProgress ?: 0f }, modifier = Modifier.fillMaxWidth())
+                            Text("Baixando e verificando...", style = MaterialTheme.typography.bodySmall)
+                        }
+                        else -> Button(onClick = {
+                            installProgress = 0f; installError = null
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    try {
+                                        val f = Updater.download(ctx, apk) { p -> installProgress = p }
+                                        val v = Updater.verify(ctx, f, r.apkSha256)
+                                        if (v.ok) { Updater.install(ctx, f); null } else { f.delete(); v.reason }
+                                    } catch (e: Exception) { "Falha no download: ${e.message}" }
+                                }
+                                installProgress = null
+                                installError = res
+                                if (res != null) EventLog.add(ctx, EventLog.AV, "Atualização recusada: $res")
+                            }
+                        }) { Text("Baixar e instalar") }
+                    }
+                    installError?.let { Text(it, color = Red, fontWeight = FontWeight.SemiBold) }
+                    Text("Antes de instalar, o Escudo confere o hash do arquivo, se a assinatura é a SUA chave e se a versão é mais nova. Se algo não bater, nada é instalado.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun BackupSection() {
+    val ctx = LocalContext.current
+    val auth = LocalAuth.current
+    val scope = rememberCoroutineScope()
+    var pendingExport by remember { mutableStateOf<CharArray?>(null) }
+    var importUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var askExport by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun toast(m: String) = Toast.makeText(ctx, m, Toast.LENGTH_LONG).show()
+
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val pw = pendingExport; pendingExport = null
+        if (uri == null || pw == null) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Backup.export(ctx, uri, pw) } }
+            pw.fill('\u0000'); busy = false
+            r.onSuccess { toast("Backup salvo ($it itens). Guarde a senha: sem ela o arquivo não abre.") }
+                .onFailure { toast("Falha ao salvar: ${it.message}") }
+        }
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) importUri = uri }
+
+    Section("Backup das configurações", icon = Icons.Filled.Backup) {
+        Text("Salva listas, firewall, limites, modo foco e redes confiáveis num arquivo protegido por senha (AES-256). Use para trocar de celular.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = !busy, onClick = { auth("Exportar configurações") { askExport = true } }) { Text("Exportar") }
+            OutlinedButton(enabled = !busy, onClick = { open.launch(arrayOf("*/*")) }) { Text("Restaurar") }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+
+    if (askExport) PasswordDialog("Senha do backup", confirm = true, onDismiss = { askExport = false }) { pw ->
+        askExport = false; pendingExport = pw
+        create.launch("escudo-backup-${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}.escudo")
+    }
+    importUri?.let { uri ->
+        PasswordDialog("Senha do backup", confirm = false, onDismiss = { importUri = null }) { pw ->
+            importUri = null; busy = true
+            scope.launch {
+                val r = withContext(Dispatchers.IO) { runCatching { Backup.import(ctx, uri, pw) } }
+                pw.fill('\u0000'); busy = false
+                r.onSuccess { toast("Restaurado: $it itens. Reabra o app para aplicar tudo.") }
+                    .onFailure { toast(it.message ?: "Falha ao restaurar") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PasswordDialog(title: String, confirm: Boolean, onDismiss: () -> Unit, onOk: (CharArray) -> Unit) {
+    var a by remember { mutableStateOf("") }
+    var b by remember { mutableStateOf("") }
+    val valid = a.length >= 8 && (!confirm || a == b)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(a, { a = it }, label = { Text("Senha (mín. 8 caracteres)") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                if (confirm) OutlinedTextField(b, { b = it }, label = { Text("Repita a senha") }, singleLine = true,
+                    isError = b.isNotEmpty() && a != b,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+            }
+        },
+        confirmButton = { TextButton(enabled = valid, onClick = { onOk(a.toCharArray()); a = ""; b = "" }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
 }
 
 @Composable

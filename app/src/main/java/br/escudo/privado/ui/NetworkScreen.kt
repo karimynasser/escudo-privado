@@ -26,6 +26,7 @@ import br.escudo.privado.vpn.LeakTest
 import br.escudo.privado.vpn.ListUpdateWorker
 import br.escudo.privado.vpn.ShieldVpnService
 import br.escudo.privado.vpn.VpnChecker
+import br.escudo.privado.wellbeing.DataUsage
 import br.escudo.privado.wellbeing.UsageHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -299,6 +300,14 @@ fun NetworkScreen() {
                 }
             }
         }
+        // ------- Consumo de dados -------
+        item {
+            DataUsageSection(resume, firewall) { pkg ->
+                firewall = firewall + pkg; prefs.firewallApps = firewall; applyFilterChanges()
+                EventLog.add(ctx, EventLog.NET, "Adicionado ao firewall: ${UsageHelper.label(ctx, pkg)}", pkg)
+                Toast.makeText(ctx, "${UsageHelper.label(ctx, pkg)} adicionado ao firewall", Toast.LENGTH_SHORT).show()
+            }
+        }
         // ------- Wi-Fi -------
         item {
             Section("Segurança do Wi-Fi") {
@@ -367,6 +376,61 @@ fun NetworkScreen() {
         firewall = sel; prefs.firewallApps = sel; picking = false
         applyFilterChanges()
         if (ShieldVpnService.mode == ShieldVpnService.Mode.BLOCK_APPS) ShieldVpnService.start(ctx, ShieldVpnService.Mode.BLOCK_APPS)
+    }
+}
+
+@Composable
+private fun DataUsageSection(resume: Int, firewall: Set<String>, onBlock: (String) -> Unit) {
+    val ctx = LocalContext.current
+    var days by remember { mutableIntStateOf(1) }
+    var data by remember { mutableStateOf<DataUsage.Summary?>(null) }
+    var hasAccess by remember { mutableStateOf(true) }
+    var showAll by remember { mutableStateOf(false) }
+
+    LaunchedEffect(resume, days) {
+        hasAccess = UsageHelper.hasAccess(ctx)
+        data = if (hasAccess) withContext(Dispatchers.IO) {
+            try { DataUsage.query(ctx, if (days == 1) UsageHelper.startOfDay() else UsageHelper.startOfDay(days - 1)) } catch (_: Exception) { null }
+        } else null
+    }
+
+    Section("Consumo de internet por app") {
+        if (!hasAccess) {
+            Text("Precisa do acesso aos dados de uso.", style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { Intents.open(ctx, Intents.usageAccess()) }) { Text("Permitir") }
+            return@Section
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(1 to "Hoje", 7 to "7 dias", 30 to "30 dias").forEach { (d, l) ->
+                FilterChip(selected = days == d, onClick = { days = d }, label = { Text(l) })
+            }
+        }
+        val s = data
+        if (s == null) { LinearProgressIndicator(Modifier.fillMaxWidth()); return@Section }
+        Text("Dados móveis: ${DataUsage.fmt(s.mobileTotal)}  •  Wi-Fi: ${DataUsage.fmt(s.wifiTotal)}", fontWeight = FontWeight.SemiBold)
+        Text("\"2º plano\" = gasto com o app fechado. Muito uso em 2º plano de um app que você quase não abre merece atenção.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val list = s.apps.filter { it.total > 0 }.let { if (showAll) it else it.take(12) }
+        val max = s.apps.maxOfOrNull { it.total }?.coerceAtLeast(1) ?: 1
+        list.forEach { a ->
+            Column(Modifier.padding(vertical = 4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (a.pkg != null) AppIcon(a.pkg, 24.dp) else Spacer(Modifier.width(24.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(a.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                        val bgPct = if (a.total > 0) a.background * 100 / a.total else 0
+                        Text("${DataUsage.fmt(a.total)} • móvel ${DataUsage.fmt(a.mobile)} • Wi-Fi ${DataUsage.fmt(a.wifi)} • 2º plano $bgPct%",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (bgPct >= 80 && a.total > 20L shl 20) Amber else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (a.pkg != null && a.pkg != ctx.packageName && a.pkg !in firewall && !UsageHelper.label(ctx, a.pkg).startsWith("Sistema"))
+                        TextButton(onClick = { onBlock(a.pkg) }) { Text("Bloquear") }
+                }
+                LinearProgressIndicator(progress = { a.total.toFloat() / max }, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+            }
+        }
+        if (s.apps.size > 12) TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Mostrar menos" else "Mostrar todos (${s.apps.size})") }
     }
 }
 

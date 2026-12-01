@@ -1,0 +1,20 @@
+version: 2
+updates:
+  # Bibliotecas do app (Compose, WorkManager, Shizuku...)
+  - package-ecosystem: gradle
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      androidx:
+        patterns: ["androidx.*"]
+      kotlin:
+        patterns: ["org.jetbrains.kotlin*"]
+
+  # Ações usadas na compilação automática
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly

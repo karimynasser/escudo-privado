@@ -34,8 +34,8 @@ android {
         applicationId = "br.escudo.privado"
         minSdk = 31          // Android 12+ (o Galaxy A56 vem com Android 15 / One UI 7)
         targetSdk = 35
-        versionCode = 3
-        versionName = "3.0"
+        versionCode = 4
+        versionName = "3.1"
     }
 
     signingConfigs {
