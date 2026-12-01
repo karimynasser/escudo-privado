@@ -1,4 +1,4 @@
-# Escudo Privado 3.1: segurança e privacidade para o Galaxy A56
+# Escudo Privado 3.2: segurança e privacidade para o Galaxy A56
 
 App Android nativo (Kotlin + Jetpack Compose). Não precisa de root e não tem anúncios. Tudo é
 analisado no aparelho. Configurações e registro de eventos ficam **criptografados** (AES-256, chave
@@ -6,7 +6,7 @@ no Android Keystore).
 
 ## Instalar
 
-1. Copie `APK/EscudoPrivado-3.1.apk` para o celular (ou baixe da página de Releases) e toque nele.
+1. Copie `APK/EscudoPrivado-3.2.apk` para o celular (ou baixe da página de Releases) e toque nele.
    Permita "instalar desta fonte".
 2. **Se você tem a versão 2.0 instalada, desinstale-a antes.** A 3.0 é assinada com a sua chave
    própria, e o Android não aceita trocar a chave por cima.

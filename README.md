@@ -39,8 +39,13 @@ o endereço `https://github.com/karimynasser/escudo-privado`.
 | **Início** | Nota de proteção, botão de pânico (corta a internet e trava a tela), bloqueio do app por biometria, backup criptografado das configurações e atualizações. |
 | **Rede** | Valida a VPN (IP, vazamento de DNS), kill switch, filtro de telemetria com DNS criptografado (DoH), firewall por app, consumo de internet por app (incluindo uso em segundo plano), alerta de Wi-Fi inseguro e DNS privado. |
 | **Segurança** | Antivírus heurístico com base de stalkerware, apps falsos de banco/WhatsApp e teclados espiões. Integridade (root, bootloader, depuração, certificados de interceptação, DNS sequestrado). Antigolpe em notificações, verificador de links e checagem de senha vazada. Antirroubo (alerta de intruso, troca de chip). Modo administrador com Shizuku. |
+| **Segurança > Banco seguro** | Ao abrir um app de banco, confere acessibilidade, sobreposição, espelhamento e acesso remoto. Alerta em tela cheia no golpe da falsa central (ligação + banco/instalador/AnyDesk/compartilhamento de tela). Leitor de QR e Pix que mostra o recebedor e detecta código adulterado. Vigia de acessibilidade, administradores, MDM e certificados. |
+| **Segurança > Coação e roubo** | Senha de coação (abre normal, corta a internet em silêncio e trava a tela), modo viagem (suspende bancos e esconde notificações), bloqueio automático (chip removido, relógio/fone desconectado, erros de desbloqueio) e detector de rastreadores (AirTag, SmartTag, Tile). |
+| **Segurança > Ferramentas** | Alerta de rede 2G, limpeza de Wi-Fi abertos salvos, gerador e verificador de senhas, apps abandonados e patch do Android, relatório mensal em PDF e registro à prova de adulteração. |
 | **Privacidade** | Relatório de câmera, microfone e GPS (em PDF), permissões por app **com remoção dentro do app**, rastreadores e telemetria por app. |
 | **Bem-estar** | Tempo de tela, modos Foco e Hora de dormir, limites diários e relatório semanal. |
+
+Só a parte antigolpe, num app mais leve e sem VPN: [Anti-Golpe Brasil](https://github.com/karimynasser/anti-golpe-brasil).
 
 ## Modo administrador (Shizuku)
 

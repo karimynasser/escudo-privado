@@ -81,6 +81,7 @@ object DeviceWatch {
                 else -> "Estado do chip mudou: $oState → $nState"
             }
             EventLog.add(c, EventLog.SIM, msg)
+            if (nState == "ausente" || oOp != nOp) br.escudo.privado.golpe.AutoLock.onSimRemoved(c)
             Notifs.alert(c, 2301, "Alerta de chip: $msg",
                 "Se não foi você, seu número pode estar sendo clonado ou o aparelho foi roubado. Ligue para a operadora.")
         }

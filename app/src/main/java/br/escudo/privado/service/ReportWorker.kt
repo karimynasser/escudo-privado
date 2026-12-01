@@ -18,6 +18,7 @@ class ReportWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) 
     override suspend fun doWork(): Result {
         val c = applicationContext
         val prefs = Prefs(c)
+        try { br.escudo.privado.golpe.MonthlyReport.maybeRun(c) } catch (_: Exception) {}
         if (!prefs.weeklyReport) return Result.success()
         val now = System.currentTimeMillis()
         val sunday = Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY

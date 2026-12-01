@@ -34,8 +34,8 @@ android {
         applicationId = "br.escudo.privado"
         minSdk = 31          // Android 12+ (o Galaxy A56 vem com Android 15 / One UI 7)
         targetSdk = 35
-        versionCode = 4
-        versionName = "3.1"
+        versionCode = 5
+        versionName = "3.2"
     }
 
     signingConfigs {
@@ -99,6 +99,11 @@ dependencies {
     // Shizuku: executa ações com privilégio de "shell" (revogar permissões, desativar apps) sem root
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Leitor de QR/Pix: câmera (CameraX) + decodificador ZXing — 100% no aparelho, sem serviços do Google
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
+    implementation("androidx.camera:camera-view:1.3.4")
+    implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")

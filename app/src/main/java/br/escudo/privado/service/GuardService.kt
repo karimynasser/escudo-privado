@@ -86,6 +86,7 @@ class GuardService : Service() {
     private var micSession: Pair<Long, String?>? = null
     private var gpsSession: Pair<Long, String?>? = null
     private val wifiSeen = HashSet<String>()
+    private var golpe: br.escudo.privado.golpe.GolpeMonitor? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -129,6 +130,7 @@ class GuardService : Service() {
         ContextCompat.registerReceiver(this, pkgReceiver, f, null, h, ContextCompat.RECEIVER_EXPORTED)
 
         h.post(tick)
+        golpe = br.escudo.privado.golpe.GolpeMonitor(this, h).also { it.start() }
         EventLog.add(this, EventLog.AV, "Proteção contínua iniciada")
         EscudoWidget.refresh(this)
     }
@@ -144,6 +146,7 @@ class GuardService : Service() {
         try { getSystemService(AudioManager::class.java).unregisterAudioRecordingCallback(micCallback) } catch (_: Exception) {}
         try { getSystemService(LocationManager::class.java).unregisterGnssStatusCallback(gnssCallback) } catch (_: Exception) {}
         try { unregisterReceiver(pkgReceiver) } catch (_: Exception) {}
+        golpe?.stop()
         h.removeCallbacksAndMessages(null)
         thread.quitSafely()
         EventLog.add(this, EventLog.AV, "Proteção contínua parada")
@@ -369,6 +372,7 @@ class GuardService : Service() {
                 EventLog.add(c, EventLog.AV, "App removido: $pkg", pkg); return
             }
             if (i.action == Intent.ACTION_PACKAGE_ADDED && i.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+            if (i.action == Intent.ACTION_PACKAGE_ADDED) golpe?.onPackageAdded(pkg)
             val verb = if (i.action == Intent.ACTION_PACKAGE_REPLACED) "atualizado" else "instalado"
             val f = Scanner.scanPackage(c, pkg)
             val label = f?.label ?: UsageHelper.label(c, pkg)

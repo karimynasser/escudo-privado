@@ -23,9 +23,10 @@ object Backup {
     /** Chaves que NÃO entram no backup (dependem do aparelho ou são estado interno). */
     private val EXCLUDED = setOf(
         "vpn_consented", "onboarded", "baseline_ip", "last_scan", "perm_snapshot",
-        "lists_updated", "last_weekly", "shield_mode", "monitor"
+        "lists_updated", "last_weekly", "shield_mode", "monitor",
+        "g_travel", "g_last_monthly", "g_sys_snapshot", "g_trackers", "g_travel_prev_notif"
     )
-    private val EXCLUDED_PREFIX = listOf("flag_", "l_", "s_")
+    private val EXCLUDED_PREFIX = listOf("flag_", "l_", "s_", "g_l_")
 
     fun include(key: String) = key !in EXCLUDED && EXCLUDED_PREFIX.none { key.startsWith(it) }
 

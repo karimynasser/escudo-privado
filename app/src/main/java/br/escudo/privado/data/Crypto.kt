@@ -67,6 +67,13 @@ object Crypto {
         return Base64.encodeToString(iv + c.doFinal(plain.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
     }
 
+    /** HMAC-SHA256 (hex, 32 caracteres) com a chave de dados — usado no encadeamento do registro. */
+    fun mac(ctx: Context, data: String): String {
+        val m = javax.crypto.Mac.getInstance("HmacSHA256")
+        m.init(SecretKeySpec(key(ctx).encoded, "HmacSHA256"))
+        return m.doFinal(data.toByteArray(Charsets.UTF_8)).take(16).joinToString("") { "%02x".format(it) }
+    }
+
     fun decrypt(ctx: Context, enc: String): String? = try {
         val b = Base64.decode(enc, Base64.NO_WRAP)
         val c = Cipher.getInstance("AES/GCM/NoPadding")

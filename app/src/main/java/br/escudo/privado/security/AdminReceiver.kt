@@ -57,6 +57,7 @@ class AdminReceiver : DeviceAdminReceiver() {
         val p = Prefs(context)
         p.putLong("unlock_fail_streak", n.toLong())
         EventLog.add(context, EventLog.LOCK, "Tentativa de desbloqueio ERRADA" + if (n > 0) " ($n seguidas)" else "")
+        if (n > 0) br.escudo.privado.golpe.AutoLock.onFailedUnlock(context, n)
         if (n >= 3) Notifs.alert(context, 2402, "Alerta de intruso: $n tentativas erradas",
             "Alguém errou o PIN/senha $n vezes seguidas no seu aparelho.")
     }

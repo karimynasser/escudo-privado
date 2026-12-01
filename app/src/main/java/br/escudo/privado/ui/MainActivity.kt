@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import br.escudo.privado.data.Prefs
+import br.escudo.privado.golpe.Duress
+import br.escudo.privado.golpe.PinLockScreen
 
 class MainActivity : FragmentActivity() {
 
@@ -46,12 +48,14 @@ class MainActivity : FragmentActivity() {
         // Blindagem: impede prints/gravação de tela do app e toques "por baixo" de janelas sobrepostas (tapjacking).
         if (!prefs.allowScreenshots) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         window.decorView.filterTouchesWhenObscured = true
-        locked = prefs.appLock
+        locked = prefs.appLock || Duress.hasPin(this)
         setContent {
             EscudoTheme {
                 CompositionLocalProvider(LocalAuth provides { reason, ok -> authenticate(reason, ok) }) {
                     var onboarded by remember { mutableStateOf(prefs.onboarded) }
                     when {
+                        locked && Duress.hasPin(this) -> PinLockScreen("Escudo Privado", onUnlock = { locked = false },
+                            onBiometric = if (prefs.appLock) ({ authenticate("Desbloquear o Escudo Privado") { locked = false } }) else null)
                         locked -> LockScreen { authenticate("Desbloquear o Escudo Privado") { locked = false } }
                         !onboarded -> Onboarding(onFinish = { prefs.onboarded = true; onboarded = true })
                         else -> Root(onRedoOnboarding = { prefs.onboarded = false; onboarded = false })
@@ -69,7 +73,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         // Rebloqueia se o app ficou mais de 1 minuto em segundo plano.
-        if (Prefs(this).appLock && lastStop > 0 && System.currentTimeMillis() - lastStop > 60_000) locked = true
+        if ((Prefs(this).appLock || Duress.hasPin(this)) && lastStop > 0 && System.currentTimeMillis() - lastStop > 60_000) locked = true
     }
 
     /** Biometria (digital/rosto) ou PIN do aparelho. Sem bloqueio configurado, executa direto. */

@@ -34,20 +34,34 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SecurityScreen() {
     var sub by rememberSaveable { mutableIntStateOf(0) }
-    val tabs = listOf("Antivírus", "Integridade", "Golpes", "Antirroubo", "Admin")
+    val tabs = listOf("Antivírus", "Banco seguro", "Golpes", "Coação e roubo", "Antirroubo", "Ferramentas", "Integridade", "Admin")
     Column(Modifier.fillMaxSize()) {
         ScrollableTabRow(selectedTabIndex = sub, edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.background) {
             tabs.forEachIndexed { i, t -> M3Tab(selected = sub == i, onClick = { sub = i }, text = { Text(t) }) }
         }
         when (sub) {
             0 -> AntivirusTab()
-            1 -> IntegrityTab()
+            1 -> GolpeList { item { br.escudo.privado.golpe.BankGuardSection() }; item { br.escudo.privado.golpe.QrSection() }; item { br.escudo.privado.golpe.SystemWatchSection() } }
             2 -> ScamTab()
-            3 -> AntitheftTab()
+            3 -> GolpeList {
+                item { br.escudo.privado.golpe.DuressSection() }; item { br.escudo.privado.golpe.TravelSection() }
+                item { br.escudo.privado.golpe.AutoLockSection() }; item { br.escudo.privado.golpe.TrackerSection() }
+            }
+            4 -> AntitheftTab()
+            5 -> GolpeList {
+                item { br.escudo.privado.golpe.CellSection() }; item { br.escudo.privado.golpe.WifiCleanupSection() }
+                item { br.escudo.privado.golpe.PasswordSection() }; item { br.escudo.privado.golpe.HygieneSection() }
+                item { br.escudo.privado.golpe.MonthlyReportSection() }; item { br.escudo.privado.golpe.LogIntegritySection() }
+            }
+            6 -> IntegrityTab()
             else -> AdminTab()
         }
     }
 }
+
+@Composable
+private fun GolpeList(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) =
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp), content = content)
 
 /** Executa uma ação do Shizuku em segundo plano e mostra o resultado. */
 @Composable
