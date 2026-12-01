@@ -1,0 +1,13 @@
+# Segredos de assinatura ? nunca versionar
+keystore.properties
+keystore/
+local.properties
+build/
+app/build/
+.gradle/
+APK/
+
+.kotlin/
+*.jks
+*.keystore
+
